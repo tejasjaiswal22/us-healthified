@@ -306,7 +306,13 @@ function viewMe() {
     space,
     h('h2', { class: 'pad' }, 'Profile'),
     profileForm(p, 'Save', d => { S.setProfile({ ...p, ...d }); toast('Saved ✔'); }),
-    h('a', { href: '#how', class: 'link center' }, 'How we calculate →'));
+    h('a', { href: '#how', class: 'link center' }, 'How we calculate →'),
+    h('section', { class: 'card' }, h('h2', null, 'Start ', h('b', null, 'over')),
+      h('small', { class: 'muted' }, S.local.code ? 'Clears this phone and leaves the space. Your logs stay in the space, so you can rejoin later with the code and pick your name.' : 'Clears everything on this phone and shows the welcome screen again.'),
+      h('button', { class: 'btn ghost', onclick: e => {
+        if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to confirm'; return; }
+        localStorage.removeItem('uh:doc'); localStorage.removeItem('uh:local'); location.hash = ''; location.reload();
+      } }, S.local.code ? 'Leave space & start over' : 'Start over')));
 }
 
 function viewHow() {

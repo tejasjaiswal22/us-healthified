@@ -24,6 +24,7 @@ node test/nutrition.test.mjs     # nutrition tests
 - **Steps, water and weight** are one record per person per day. If you both edit the same day's record offline, the later edit wins.
 - **Local edits sync** about 3 seconds after you make them, as well as on open, on focus, every 60 s and when you come back online.
 - **Round 2 (Dec 2026):** redesign in the style of the reference image, per-person colour themes (the whole app tints from it), pairing-first start, "Who’s this?" on join (stops duplicate profiles), "Merge into me" in Me for old duplicates, "Make a dish" recipe builder, and a Progress tab. The pairing code appears only in Me.
+- **Start over** (Me tab) clears this phone only; logs already synced stay in the space. The service worker is network-first, so each open loads the latest deploy and the cache is only used offline.
 - **Streak day:** you BOTH log food within ±10% of your calorie target, reach your step goal and drink 8 glasses. One missed day per Mon–Sun week is forgiven, and today never breaks the streak. Past days are judged against your current targets.
 - **Head-to-head:** 1 point per goal per day (food on target, steps, water), counted Mon–today.
 - **Weekly challenge:** rotates each week through steps, water, protein and breakfast challenges.

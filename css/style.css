@@ -10,13 +10,14 @@
     --t1: color-mix(in oklab, var(--accent) 18%, var(--bg)); --t2: color-mix(in oklab, var(--accent) 30%, var(--bg)); --t3: color-mix(in oklab, var(--accent) 22%, #2A2533);
     --deep: color-mix(in oklab, var(--accent) 45%, #120C10); }
 }
-/* Mobile fit: no page-level gutters, no horizontal overflow, and no double-tap zoom when tapping +1000 / water quickly
-   (that zoom is what made the app "float" sideways on iPhone). */
-html { touch-action: manipulation; overflow-x: hidden; }
+/* Mobile fit: no double-tap zoom when tapping +1000 / water quickly (that zoom made the app "float" sideways on iPhone).
+   Scrolling: never put overflow on html/body. On iOS that turns body into its own scroll box and kills momentum scrolling
+   (the "stuck" feeling). Sideways overflow is clipped on main instead; clip does not create a scroll container. */
+html { touch-action: manipulation; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif; overflow-x: hidden;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 104px) env(safe-area-inset-left); overscroll-behavior-y: none; }
-main { width: 100%; max-width: 520px; margin: 0 auto; padding: 12px 12px 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 104px) env(safe-area-inset-left); }
+main { width: 100%; max-width: 520px; margin: 0 auto; padding: 12px 12px 0; overflow-x: clip; }
 h1 { font-size: 30px; font-weight: 400; letter-spacing: -.02em; margin: 4px 0; line-height: 1.15; } h1 b, h2 b { font-weight: 750; }
 h1.big { font-size: 40px; } h2 { font-size: 19px; font-weight: 500; margin: 0; } h3 { font-size: 13px; color: var(--muted); margin: 12px 0 4px; text-transform: uppercase; letter-spacing: .05em; }
 small, .muted { color: var(--muted); } small { font-size: 13px; }
@@ -107,7 +108,7 @@ body.onboard #tabs { display: none; }
 #dot.ok { display: block; background: #3BA55C; } #dot.syncing { display: block; background: #E0A526; } #dot.offline { display: block; background: #9A918B; } #dot.error { display: block; background: #E2563B; }
 /* sheet + toast */
 .sheet-bg { position: fixed; inset: 0; background: #0007; z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
-.sheet { background: var(--bg); width: 100%; max-width: 520px; height: 92vh; height: 92dvh; overflow: auto; border-radius: 32px 32px 0 0; padding: 12px 16px calc(env(safe-area-inset-bottom) + 24px); animation: up .25s ease; }
+.sheet { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: var(--bg); width: 100%; max-width: 520px; height: 92vh; height: 92dvh; overflow: auto; border-radius: 32px 32px 0 0; padding: 12px 16px calc(env(safe-area-inset-bottom) + 24px); animation: up .25s ease; }
 .sheet > div, .picker { display: grid; gap: 10px; align-content: start; } .sheet-head { padding-top: 4px; }
 .search { border-radius: 999px; padding-left: 18px; background: var(--surface); }
 .preview { background: var(--t1); border-radius: 24px; padding: 16px; display: grid; gap: 4px; }
