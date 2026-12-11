@@ -153,11 +153,27 @@ function viewStart() {
     }, true));
 }
 
+const sendCheer = (from, to, text) => { text = text.trim(); if (!text) return; S.put({ id: S.uid(), type: 'cheer', pid: from.pid, to: to.pid, text, date: S.today(), at: Date.now() }); buzz(); toast(`Sent to ${to.name} 💌`); };
+const QUICK = ['❤️', 'Thank you! 🥰', 'You too! 💪', 'On it! 👟'];
+// Unread messages: shown on Today with one-tap replies.
 function cheersIn(p) {
   const seen = (S.local.seen ??= {});
-  return S.entries(e => e.type === 'cheer' && e.to === p.pid && !seen[e.id]).map(e => h('div', { class: 'card banner tint' }, h('span', null, `💌 ${S.doc.profiles[e.pid]?.name || 'Your partner'}: ${e.text}`),
-    h('button', { class: 'link', onclick: () => { seen[e.id] = 1; S.save(); } }, '❤️')));
+  return S.entries(e => e.type === 'cheer' && e.to === p.pid && !seen[e.id]).map(e => {
+    const from = S.doc.profiles[e.pid], inp = h('input', { class: 'grow', maxlength: 80, placeholder: 'Reply…' });
+    const reply = t => { seen[e.id] = 1; if (from && t) sendCheer(p, from, t); else S.save(); };
+    return h('div', { class: 'card tint msg' }, h('div', null, h('b', null, `💌 ${from?.name || 'Your partner'}`), h('div', null, e.text)),
+      h('div', { class: 'chips' }, QUICK.map(t => h('button', { class: 'chip', onclick: () => reply(t) }, t))),
+      h('div', { class: 'row' }, inp, h('button', { class: 'btn small', onclick: () => reply(inp.value) }, 'Reply'), h('button', { class: 'link', onclick: () => reply('') }, 'Close')));
+  });
 }
+// Last few messages between the two of you, newest at the bottom.
+const thread = (me, pa) => S.entries(e => e.type === 'cheer' && [me.pid, pa.pid].includes(e.pid)).sort((a, b) => (a.at || a.updatedAt) - (b.at || b.updatedAt)).slice(-6)
+  .map(e => h('div', { class: 'bubble' + (e.pid === me.pid ? ' mine' : '') }, e.text));
+// Toast the moment a new message arrives from a sync, wherever you are in the app.
+let known = null;
+S.onChange(() => { const me = S.me(); if (!me) return; const ids = S.entries(e => e.type === 'cheer' && e.to === me.pid).map(e => e.id);
+  if (known) ids.filter(id => !known.has(id)).forEach(id => { const e = S.doc.entries[id]; toast(`💌 ${S.doc.profiles[e.pid]?.name}: ${e.text}`); buzz([40, 60, 40]); });
+  known = new Set(ids); });
 function installHint() {
   if (S.local.a2hs || matchMedia('(display-mode: standalone)').matches || navigator.standalone) return null;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -361,7 +377,7 @@ function viewTogether() {
   const B = [['🌱', 'First log', p => ever(p, 'logged')], ['🔥', '3-day streak', () => st.best >= 3], ['🏆', '7-day streak', () => st.best >= 7],
     ['👟', '10k steps day', p => ever(p, 'steps10k')], ['💪', 'Protein goal', p => ever(p, 'protein')]];
   const cheerIn = h('input', { class: 'grow', maxlength: 80, placeholder: 'Write a cheer…' });
-  const cheer = text => { if (!text.trim()) return; S.put({ id: S.uid(), type: 'cheer', pid: me.pid, to: pa.pid, text: text.trim(), date: d }); buzz(); toast(`Cheer sent to ${pa.name} 💌`); };
+  const cheer = text => sendCheer(me, pa, text);
   return h('div', { class: 'stack' }, h('h1', null, h('b', null, me.name), ' & ', h('b', null, pa.name)),
     h('section', { class: 'card duo' }, two.map(col)),
     h('section', { class: 'hero streak' }, h('div', null, h('small', null, 'Shared streak'), h('div', { class: 'num' }, `🔥 ${st.cur}`), h('small', null, `best ${st.best}${st.frozeThisWeek ? ' · freeze used this week' : ' · 1 freeze day a week'}`)),
@@ -373,7 +389,7 @@ function viewTogether() {
     h('section', { class: 'card' }, h('h2', null, 'Friendly ', h('b', null, 'head-to-head')),
       two.map((p, i) => h('div', { class: 'row line' }, avatar(p, 28), h('span', { class: 'grow' }, p.name), h('b', null, `${sc[i]} pts`))),
       h('small', { class: 'muted' }, `1 point per goal per day (food, steps, water). ${lead}`)),
-    h('section', { class: 'tile t3' }, h('h2', null, `Cheer on ${pa.name}`),
+    h('section', { class: 'tile t3' }, h('h2', null, `Cheer on ${pa.name}`), h('div', { class: 'thread' }, thread(me, pa)),
       h('div', { class: 'chips' }, ['You’ve got this! 💪', 'Proud of you ❤️', 'Water break? 💧', 'Walk together tonight? 👟'].map(t => h('button', { class: 'chip', onclick: () => cheer(t) }, t))),
       h('div', { class: 'row' }, cheerIn, h('button', { class: 'btn small', onclick: () => { cheer(cheerIn.value); cheerIn.value = ''; } }, 'Send'))),
     rc.some(r => r.avg != null || r.steps) && h('section', { class: 'card' }, h('h2', null, 'Last week’s ', h('b', null, 'recap')),

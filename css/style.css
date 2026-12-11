@@ -115,6 +115,8 @@ body.onboard #tabs { display: none; }
 .stepper .round { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--t2); color: var(--ink); font-size: 22px; cursor: pointer; } .stepper .qty { min-width: 44px; text-align: center; }
 .stepper input { width: 96px; }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
+.msg { gap: 8px; } .thread { display: grid; gap: 6px; } .bubble { justify-self: start; max-width: 80%; background: var(--surface); padding: 8px 14px; border-radius: 18px 18px 18px 4px; }
+.bubble.mine { justify-self: end; background: var(--accent); color: #fff; border-radius: 18px 18px 4px 18px; }
 .toast { position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 96px); max-width: calc(100% - 32px); width: max-content;
   background: var(--nav); color: #fff; padding: 12px 20px; border-radius: 999px; font-weight: 600; animation: fade .25s ease; text-align: center; }
 @keyframes fade { from { opacity: 0; } }

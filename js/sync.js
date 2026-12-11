@@ -52,6 +52,13 @@ export function startSync(c, statusCb) {
   addEventListener('offline', () => set('offline'));
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && syncNow());
   setInterval(syncNow, 60000);
+  // Every 10 s while the app is open, ask the server only whether something changed (a few bytes); pull when it did.
+  // If the database doesn't have space_version yet, this quietly does nothing and the 60 s sync still runs.
+  let ver = null;
+  setInterval(async () => {
+    if (!configured() || !S.local.code || document.hidden || !navigator.onLine || busy) return;
+    try { const v = await rpc('space_version', { p_code: S.local.code }); if (v && v !== ver) { ver = v; syncNow(); } } catch { /* fall back to 60 s */ }
+  }, 10000);
   // Push local edits a few seconds after they happen, so a partner sees them on their next sync.
-  S.onChange(() => { clearTimeout(timer); timer = setTimeout(syncNow, 3000); });
+  S.onChange(() => { clearTimeout(timer); timer = setTimeout(syncNow, 1200); });
 }

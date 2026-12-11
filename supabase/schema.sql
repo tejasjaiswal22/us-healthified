@@ -35,10 +35,19 @@ begin
   on conflict (code) do update set
     data = jsonb_build_object('profiles', public.uh_merge(s.data->'profiles', excluded.data->'profiles'),
                               'entries',  public.uh_merge(s.data->'entries',  excluded.data->'entries')),
-    updated_at = now()
+    -- only bump the version when something actually changed, so phones polling space_version stay quiet
+    updated_at = case when jsonb_build_object('profiles', public.uh_merge(s.data->'profiles', excluded.data->'profiles'),
+                                              'entries',  public.uh_merge(s.data->'entries',  excluded.data->'entries')) is distinct from s.data
+                      then now() else s.updated_at end
   returning data into result;
   return result;
 end $$;
 
-revoke all on function public.get_space(text), public.save_space(text, jsonb) from public;
-grant execute on function public.get_space(text), public.save_space(text, jsonb) to anon;
+-- Tiny check phones make every 10 s: has anything changed? (avoids downloading the whole space)
+create or replace function public.space_version(p_code text) returns text
+language sql stable security definer set search_path = public as $$
+  select updated_at::text from public.spaces where code = p_code;
+$$;
+
+revoke all on function public.get_space(text), public.save_space(text, jsonb), public.space_version(text) from public;
+grant execute on function public.get_space(text), public.save_space(text, jsonb), public.space_version(text) to anon;
