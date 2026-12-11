@@ -154,15 +154,13 @@ function viewStart() {
 }
 
 const sendCheer = (from, to, text) => { text = text.trim(); if (!text) return; S.put({ id: S.uid(), type: 'cheer', pid: from.pid, to: to.pid, text, date: S.today(), at: Date.now() }); buzz(); toast(`Sent to ${to.name} 💌`); };
-const QUICK = ['❤️', 'Thank you! 🥰', 'You too! 💪', 'On it! 👟'];
 // Unread messages: shown on Today with one-tap replies.
 function cheersIn(p) {
   const seen = (S.local.seen ??= {});
   return S.entries(e => e.type === 'cheer' && e.to === p.pid && !seen[e.id]).map(e => {
-    const from = S.doc.profiles[e.pid], inp = h('input', { class: 'grow', maxlength: 80, placeholder: 'Reply…' });
+    const from = S.doc.profiles[e.pid], inp = h('input', { class: 'grow', maxlength: 200, placeholder: 'Reply…', onkeydown: e => e.key === 'Enter' && reply(inp.value) });
     const reply = t => { seen[e.id] = 1; if (from && t) sendCheer(p, from, t); else S.save(); };
     return h('div', { class: 'card tint msg' }, h('div', null, h('b', null, `💌 ${from?.name || 'Your partner'}`), h('div', null, e.text)),
-      h('div', { class: 'chips' }, QUICK.map(t => h('button', { class: 'chip', onclick: () => reply(t) }, t))),
       h('div', { class: 'row' }, inp, h('button', { class: 'btn small', onclick: () => reply(inp.value) }, 'Reply'), h('button', { class: 'link', onclick: () => reply('') }, 'Close')));
   });
 }
@@ -376,7 +374,7 @@ function viewTogether() {
   const ever = (p, k) => days(firstDate([p]), d).some(x => hits(p, x)[k]);
   const B = [['🌱', 'First log', p => ever(p, 'logged')], ['🔥', '3-day streak', () => st.best >= 3], ['🏆', '7-day streak', () => st.best >= 7],
     ['👟', '10k steps day', p => ever(p, 'steps10k')], ['💪', 'Protein goal', p => ever(p, 'protein')]];
-  const cheerIn = h('input', { class: 'grow', maxlength: 80, placeholder: 'Write a cheer…' });
+  const cheerIn = h('input', { class: 'grow', maxlength: 200, placeholder: `Message ${pa.name}…`, onkeydown: e => { if (e.key === 'Enter') { cheer(cheerIn.value); cheerIn.value = ''; } } });
   const cheer = text => sendCheer(me, pa, text);
   return h('div', { class: 'stack' }, h('h1', null, h('b', null, me.name), ' & ', h('b', null, pa.name)),
     h('section', { class: 'card duo' }, two.map(col)),
@@ -389,8 +387,7 @@ function viewTogether() {
     h('section', { class: 'card' }, h('h2', null, 'Friendly ', h('b', null, 'head-to-head')),
       two.map((p, i) => h('div', { class: 'row line' }, avatar(p, 28), h('span', { class: 'grow' }, p.name), h('b', null, `${sc[i]} pts`))),
       h('small', { class: 'muted' }, `1 point per goal per day (food, steps, water). ${lead}`)),
-    h('section', { class: 'tile t3' }, h('h2', null, `Cheer on ${pa.name}`), h('div', { class: 'thread' }, thread(me, pa)),
-      h('div', { class: 'chips' }, ['You’ve got this! 💪', 'Proud of you ❤️', 'Water break? 💧', 'Walk together tonight? 👟'].map(t => h('button', { class: 'chip', onclick: () => cheer(t) }, t))),
+    h('section', { class: 'tile t3' }, h('h2', null, `Chat with ${pa.name}`), h('div', { class: 'thread' }, thread(me, pa)),
       h('div', { class: 'row' }, cheerIn, h('button', { class: 'btn small', onclick: () => { cheer(cheerIn.value); cheerIn.value = ''; } }, 'Send'))),
     rc.some(r => r.avg != null || r.steps) && h('section', { class: 'card' }, h('h2', null, 'Last week’s ', h('b', null, 'recap')),
       two.map((p, i) => h('div', { class: 'line' }, h('b', null, p.name),

@@ -1,5 +1,5 @@
 // Network-first for the app's own files, so every open gets the latest version; the cache is the offline fallback.
-const VERSION = 'uh-v7';
+const VERSION = 'uh-v8';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/store.js', 'js/sync.js', 'js/nutrition.js', 'js/foods.js', 'js/ui.js',
   'data/foods.json', 'data/indb.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(async c => {

@@ -30,7 +30,7 @@ node test/nutrition.test.mjs     # nutrition tests
 - **Head-to-head:** 1 point per goal per day (food on target, steps, water), counted Mon–today.
 - **Weekly challenge:** rotates each week through steps, water, protein and breakfast challenges.
 - **Badges:** first log, 3- and 7-day shared streak (best ever), a 10k-step day, a protein-goal day. Dots show who earned each.
-- **Cheers:** up to 80 characters. Each one shows once, as a banner, the next time your partner opens Today.
+- **Messages:** free text up to 200 characters (no preset templates). Unread ones show on Today with a reply box; the Us tab shows the last 6 as a chat.
 - **Space code:** 12 characters from a 32-character alphabet (no 0/o/1/l). Anyone with the code can read the space, so keep it private.
 
 ## Supabase setup (5 steps)
