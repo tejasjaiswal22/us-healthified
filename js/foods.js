@@ -12,11 +12,26 @@ export async function loadFoods() {
 }
 export const allBundled = () => bundled;
 
-const match = (q, name) => q.toLowerCase().split(/\s+/).every(w => name.toLowerCase().includes(w));
-// Verified sources (INDB, USDA, your own) rank above recalled values; then names starting with the search word.
+// Everyday words → how the databases name things (e.g. INDB calls milk tea "Hot tea (Garam Chai)").
+// Phrases are rewritten; single words also match their alternatives (dahi finds dahi or curd).
+const PHRASE = [[/\b(milk tea|doodh (wali )?chai|masala chai|cutting chai|adrak chai)\b/g, 'chai'], [/\b(milk|filter) coffee\b/g, 'coffee']];
+const ALT = { chai: ['tea'], chawal: ['rice'], dahi: ['curd'], curd: ['dahi'], anda: ['egg'], aloo: ['potato'], sabzi: ['vegetable'], subzi: ['vegetable'],
+  bhindi: ['okra'], rajma: ['kidney bean'], chole: ['chickpea', 'chana'], paratha: ['parantha'], parantha: ['paratha'], gobi: ['cauliflower', 'gobhi'] };
+const words = q => PHRASE.reduce((s, [re, to]) => s.replace(re, to), q.toLowerCase().trim()).split(/\s+/).filter(Boolean).map(w => [w, ...(ALT[w] || [])]);
+// A word matches the start of any word in the name, so "tea" finds "Hot tea" but not "steamed".
+const hit1 = (w, name) => new RegExp('(^|[^a-z])' + w.replace(/[^a-z0-9 ]/g, '')).test(name.toLowerCase());
+const hit = (alts, name) => alts.some(w => hit1(w, name));
+// Per word: the word itself as a whole word 3, as a word start 2, an alternative 1.
+const score = (alts, name) => new RegExp('(^|[^a-z])' + alts[0].replace(/[^a-z0-9 ]/g, '') + '([^a-z]|$)').test(name.toLowerCase()) ? 3 : hit1(alts[0], name) ? 2 : hit(alts, name) ? 1 : 0;
+// Foods matching every word come first; if that finds little, foods matching some of the words follow.
+// Ties: matches the first word, closer word match, verified sources (INDB, USDA, your own) above recalled values, shorter names.
 export const searchLocal = (q, extra = []) => {
-  const w = q.toLowerCase().split(/\s+/)[0];
-  return [...extra, ...bundled].filter(f => match(q, f.name)).sort((a, b) => (!a.verified - !b.verified) || (!a.name.toLowerCase().startsWith(w) - !b.name.toLowerCase().startsWith(w))).slice(0, 30);
+  const ws = words(q); if (!ws.length) return [];
+  const scored = [...extra, ...bundled].map(f => [f, ws.filter(w => hit(w, f.name)).length, ws.reduce((t, w) => t + score(w, f.name), 0)]).filter(([, n]) => n > 0);
+  const all = scored.filter(([, n]) => n === ws.length).length >= 5;
+  return scored.filter(([, n]) => !all || n === ws.length)
+    .sort(([a, n, x], [b, m, y]) => (m - n) || (!hit(ws[0], a.name) - !hit(ws[0], b.name)) || (y - x) || (!a.verified - !b.verified) || (a.name.length - b.name.length))
+    .map(([f]) => f).slice(0, 30);
 };
 
 const NUM = { kcal: ['208', '957', '958'], protein: ['203'], carbs: ['205'], fat: ['204'], fibre: ['291'], sugar: ['269', '269.3'],
