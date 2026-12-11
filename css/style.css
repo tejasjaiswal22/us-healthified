@@ -57,8 +57,9 @@ header.top { display: flex; align-items: center; gap: 12px; padding: 8px 8px 4px
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .tiles .tile { align-content: start; gap: 8px; } .tiles input { width: 100%; }
 .bar { height: 8px; border-radius: 8px; background: #00000014; overflow: hidden; } .bar span { display: block; height: 100%; border-radius: 8px; background: var(--accent); transition: width .6s; }
 .glasses { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.glass { aspect-ratio: 3/4; border: 2px solid var(--deep); border-radius: 6px 6px 12px 12px; background: transparent; cursor: pointer; padding: 0; opacity: .8; }
-.glass.full { background: linear-gradient(transparent 25%, var(--deep) 25%); }
+/* Glasses use the bright accent (not --deep) so they stand out on the tile in both light and dark mode. */
+.glass { aspect-ratio: 3/4; border: 2.5px solid var(--accent); border-radius: 6px 6px 12px 12px; background: color-mix(in oklab, var(--accent) 10%, transparent); cursor: pointer; padding: 0; }
+.glass.full { background: linear-gradient(color-mix(in oklab, var(--accent) 10%, transparent) 22%, var(--accent) 22%); }
 /* meals */
 .meal { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); } .meal > .row b { flex: 1; }
 .add { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 0; background: var(--t2); color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer; }

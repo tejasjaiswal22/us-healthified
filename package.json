@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Only the serverless notification function (api/notify.js) uses a dependency; the app itself has none.",
+  "dependencies": { "web-push": "^4.0.0" }
+}

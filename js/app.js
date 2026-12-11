@@ -153,7 +153,29 @@ function viewStart() {
     }, true));
 }
 
-const sendCheer = (from, to, text) => { text = text.trim(); if (!text) return; S.put({ id: S.uid(), type: 'cheer', pid: from.pid, to: to.pid, text, date: S.today(), at: Date.now() }); buzz(); toast(`Sent to ${to.name} 💌`); };
+const sendCheer = (from, to, text) => {
+  text = text.trim(); if (!text) return;
+  S.put({ id: S.uid(), type: 'cheer', pid: from.pid, to: to.pid, text, date: S.today(), at: Date.now() }); buzz(); toast(`Sent to ${to.name} 💌`);
+  if (S.local.code) fetch('api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: S.local.code, to: to.pid, from: from.name, text }) }).catch(() => {});
+};
+// ---------- push notifications ----------
+const VAPID_PUBLIC = 'BOIdd1SAz7IhGLLdu3hiONapzydjjwQpe6WqFY2eQXRjVQb-8jfMcP-fQS9ligs9yBqtHkRnNoVdNz4nvlAx0dg';
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushOn = p => pushOK() && Notification.permission === 'granted' && S.doc.entries['push:' + p.pid] && !S.doc.entries['push:' + p.pid].deleted && S.local.pushOn;
+async function enablePush(p) {
+  if (!pushOK()) return toast(/iphone|ipad/i.test(navigator.userAgent) ? 'On iPhone, add the app to your Home Screen first, then turn this on.' : 'This browser can’t show notifications.');
+  if (await Notification.requestPermission() !== 'granted') return toast('Notifications are blocked: allow them for this site in your browser settings.');
+  try {
+    const reg = await navigator.serviceWorker.ready, key = Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+    S.local.pushOn = true;
+    S.put({ id: 'push:' + p.pid, type: 'push', pid: p.pid, sub: sub.toJSON() });
+    toast('Notifications on 🔔');
+  } catch { toast('Couldn’t turn on notifications. Try again in a moment.'); }
+}
+const pushCard = (p, pa) => !pushOn(p) && S.local.pushAsked !== true && h('div', { class: 'card banner tint' },
+  h('span', null, `🔔 Get a notification when ${pa.name} messages you`),
+  h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => enablePush(p) }, 'Turn on'), h('button', { class: 'link', onclick: () => { S.local.pushAsked = true; S.save(); } }, 'Later')));
 // Unread messages: shown on Today with one-tap replies.
 function cheersIn(p) {
   const seen = (S.local.seen ??= {});
@@ -225,7 +247,7 @@ function viewToday() {
   return h('div', { class: 'stack' },
     h('header', { class: 'top' }, avatar(p), h('div', null, h('small', null, greet()), h('h1', null, h('b', null, p.name))),
       st ? h('a', { class: 'pill', href: '#together' }, `🔥 ${st.cur}`) : null),
-    cheersIn(p), installHint(), nudge,
+    cheersIn(p), pa && pushCard(p, pa), installHint(), nudge,
     h('section', { class: 'hero' },
       h('div', { class: 'legend' },
         h('div', null, h('i', { style: 'background:#fff' }), h('b', null, `${fmt(t.kcal)} kcal`), h('small', null, 'Target')),
@@ -244,6 +266,7 @@ function viewToday() {
         h('button', { class: 'btn small', onclick: () => { S.setDayVal('steps', p.pid, d, 'n', steps + 1000); buzz(); if (steps < stepGoal && steps + 1000 >= stepGoal) toast('Step goal done! 🎉'); } }, '+1000'),
         h('input', { type: 'number', inputmode: 'numeric', min: 0, placeholder: 'Set total', onchange: e => e.target.value !== '' && S.setDayVal('steps', p.pid, d, 'n', Math.max(0, +e.target.value)) })),
       h('section', { class: 'tile t3' }, h('small', null, 'Water'), h('div', { class: 'num' }, String(water), h('small', null, ' / 8')), h('small', null, 'glasses'),
+        h('button', { class: 'btn small', onclick: () => { S.setDayVal('water', p.pid, d, 'n', water + 1); buzz(); if (water + 1 === 8) toast('8 glasses! Nicely hydrated 💧'); } }, '+1 glass'),
         h('div', { class: 'glasses' }, Array.from({ length: Math.max(8, water + 1) }, (_, i) =>
           h('button', { class: 'glass' + (i < water ? ' full' : ''), 'aria-label': `${i + 1} glasses`, onclick: () => {
             const n = i + 1 === water ? i : i + 1;
@@ -316,6 +339,8 @@ function viewMe() {
         S.save(); Y.syncNow(); toast('You’re paired! 🎉'); location.hash = '#together';
       } }, 'Join')), msg);
   return h('div', { class: 'stack' }, h('header', { class: 'top' }, avatar(p, 56), h('h1', null, h('b', null, p.name))),
+    h('section', { class: 'card row' }, h('div', null, h('h2', null, 'Message ', h('b', null, 'notifications')), h('small', { class: 'muted' }, pushOn(p) ? 'On for this phone' : 'Off on this phone')),
+      pushOn(p) ? h('span', null, '🔔') : h('button', { class: 'btn small', onclick: () => enablePush(p) }, 'Turn on')),
     h('section', { class: 'card' }, h('h2', null, 'Your ', h('b', null, 'colour')), themePicker(themeOf(p), k => S.setProfile({ ...p, theme: k, color: THEMES[k].accent }))),
     space,
     h('h2', { class: 'pad' }, 'Profile'),
