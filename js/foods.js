@@ -4,13 +4,20 @@ import { KEYS, macroFlag } from './nutrition.js';
 let bundled = [];
 export const norm = f => ({ ...f, ...Object.fromEntries(KEYS.map(k => [k, f[k] ?? null])), portions: f.portions?.length ? f.portions : [], flag: macroFlag(f) });
 export async function loadFoods() {
-  try { bundled = (await (await fetch('data/foods.json')).json()).foods.map(norm); } catch { bundled = []; }
+  // Indian cooked dishes (INDB, IFCT-based) first, then the small staples list.
+  const get = async u => { try { return (await (await fetch(u)).json()).foods.map(norm); } catch { return []; } };
+  const [indb, staples] = await Promise.all([get('data/indb.json'), get('data/foods.json')]);
+  bundled = [...indb, ...staples];
   return bundled;
 }
 export const allBundled = () => bundled;
 
 const match = (q, name) => q.toLowerCase().split(/\s+/).every(w => name.toLowerCase().includes(w));
-export const searchLocal = (q, extra = []) => [...extra, ...bundled].filter(f => match(q, f.name)).slice(0, 20);
+// Verified sources (INDB, USDA, your own) rank above recalled values; then names starting with the search word.
+export const searchLocal = (q, extra = []) => {
+  const w = q.toLowerCase().split(/\s+/)[0];
+  return [...extra, ...bundled].filter(f => match(q, f.name)).sort((a, b) => (!a.verified - !b.verified) || (!a.name.toLowerCase().startsWith(w) - !b.name.toLowerCase().startsWith(w))).slice(0, 30);
+};
 
 const NUM = { kcal: ['208', '957', '958'], protein: ['203'], carbs: ['205'], fat: ['204'], fibre: ['291'], sugar: ['269', '269.3'],
   iron: ['303'], calcium: ['301'], b12: ['418'], vitC: ['401'], vitD: ['328'], sodium: ['307'], potassium: ['306'] };

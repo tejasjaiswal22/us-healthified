@@ -11,6 +11,7 @@ node test/nutrition.test.mjs     # nutrition tests
 **Get a free USDA key** at https://fdc.nal.usda.gov/api-key-signup and put it in `config.js`. `DEMO_KEY` is limited to about 30 searches an hour. If a web search fails, the app quietly uses the bundled foods.
 
 ## Assumptions (change any of these)
+- **Indian dishes:** `data/indb.json` holds all 1,014 recipes of the Indian Nutrient Databank (INDB, Curr Dev Nutr 2024, open access; built on IFCT 2017). It is marked verified, and its sugar is left null because INDB reports free sugars, not total sugars. Fried recipes count all the frying oil as eaten.
 - **Food values:** every bundled value in `data/foods.json` was recalled from memory of USDA SR Legacy, IFCT 2017 or common Indian labels. So every food is `verified:false` and shows "≈ check". Mixed home dishes (curries, sambar, idli, dosa) are left out because recipes vary too much. Use web search or a custom food for those.
 - **Open Food Facts** results are crowd-sourced, so they also show "≈ check". USDA web results count as verified.
 - **Fat and carb targets:** fat is 30% of calories and carbs are the rest. Fibre is 30 g per 2,000 kcal. Your spec didn't set these.

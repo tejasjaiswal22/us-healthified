@@ -38,13 +38,25 @@ t('recipe per 100 g uses cooked weight, unknown stays null', () => {
   const r = N.recipePer100([{ f: { kcal: 100, protein: 10, iron: 1 }, g: 200 }, { f: { kcal: 900, protein: 0, iron: null }, g: 10 }], 400);
   assert.equal(r.kcal, (200 + 90) / 4); assert.equal(r.protein, 5); assert.equal(r.iron, null);
 });
+t('indb.json: 1,014 Indian recipes, valid numbers, sane servings', () => {
+  const { foods } = JSON.parse(readFileSync(new URL('../data/indb.json', import.meta.url)));
+  assert.equal(foods.length, 1014);
+  for (const f of foods) {
+    assert.equal(f.source, 'INDB');
+    for (const k of N.KEYS) assert.ok(f[k] === null || (typeof f[k] === 'number' && f[k] >= 0), `${f.name}.${k}`);
+    assert.ok(f.portions.every(p => p.g >= 1 && p.g <= 2000), f.name);
+  }
+  const roti = foods.find(f => f.name === 'Chapati/Roti');
+  assert.ok(roti && Math.abs(roti.kcal - 202.3) < 0.1 && roti.portions[0].g === 36, 'roti matches INDB');
+  console.log(`  ${foods.filter(N.macroFlag).length} INDB dishes flagged by 4/4/9`);
+});
 t('foods.json: valid fields, sources, no invented values', () => {
   const { foods } = JSON.parse(readFileSync(new URL('../data/foods.json', import.meta.url)));
   assert.ok(foods.length >= 55);
   const ids = new Set();
   for (const f of foods) {
     assert.ok(!ids.has(f.id), 'dup id ' + f.id); ids.add(f.id);
-    assert.ok(['IFCT2017', 'USDA', 'OFF', 'user'].includes(f.source), f.name);
+    assert.ok(['IFCT2017', 'USDA', 'OFF', 'user', 'INDB'].includes(f.source), f.name);
     assert.equal(typeof f.verified, 'boolean');
     for (const k of N.KEYS) assert.ok(f[k] === null || (typeof f[k] === 'number' && f[k] >= 0), `${f.name}.${k}`);
     assert.ok(f.portions.length && f.portions.every(p => p.label && p.g > 0), f.name);

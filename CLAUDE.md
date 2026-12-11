@@ -9,7 +9,8 @@ No-signup PWA for a couple: food, steps, water, weight. Priorities: correct nutr
 
 ## Nutrition (non-negotiable)
 - foods.json per 100 g + household portions; fields kcal, protein, carbs, fat, fibre, sugar, micros (iron, calcium, b12, vitC, vitD, sodium, potassium) null when unknown.
-- Every food: source IFCT2017|USDA|OFF|user, verified (false if recalled from memory → "≈ check" badge). Never invent: use null.
+- data/indb.json: 1,014 Indian recipes from INDB (IFCT-based, peer-reviewed), generated from the INDB repo's INDB.xlsx; searched first.
+- Every food: source IFCT2017|INDB|USDA|OFF|user, verified (false if recalled from memory → "≈ check" badge). Never invent: use null.
 - null → "n/a", excluded from totals, day marked "incomplete data". Never show null as 0.
 - Flag kcal vs 4/4/9 mismatch > 15%.
 - Mifflin-St Jeor × activity (1.2/1.375/1.55/1.725); lose −500 (capped at 1% bw/week), gain +300; floor 1200 F / 1500 M; protein 1.6 g/kg (lose/gain), 1.2 (maintain). Micros % only with ICMR-NIN RDAs we're sure of.

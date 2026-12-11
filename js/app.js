@@ -329,6 +329,7 @@ function viewHow() {
       li(h('b', null, 'Missing values: '), 'unknown values show “n/a” and are left out of totals, and the day is marked “incomplete data”. They are never counted as 0.'),
       li(h('b', null, 'Sanity check: '), 'we flag ⚑ any food whose calories differ by more than 15% from protein × 4 + carbs × 4 + fat × 9. Low-calorie vegetables often trip this because fibre is counted as carbs.'),
       li(h('b', null, 'Weight trend: '), 'the line is the average of all weigh-ins in the last 7 days.'),
+      li(h('b', null, 'Indian dishes: '), '1,014 cooked Indian recipes from the Indian Nutrient Databank (INDB; Vijayakumar et al., Current Developments in Nutrition, 2024), calculated from ICMR-NIN’s IFCT 2017 tables. Serving sizes (bowl, katori, piece…) come from the same database. Fried recipes count all the frying oil as eaten, so they can read high.'),
       li(h('b', null, 'Sources: '), 'USDA FoodData Central, IFCT 2017 (Indian Food Composition Tables, NIN), Open Food Facts (crowd-sourced), and your own foods. “≈ check” means the value was recalled rather than looked up, or is crowd-sourced: compare it with the pack label.'))),
     flagged.length && h('div', { class: 'card' }, h('h2', null, `⚑ Flagged bundled foods (${flagged.length})`), h('small', { class: 'muted' }, flagged.join(', '))),
     h('p', { class: 'note' }, 'This app is for general wellbeing. It is not medical advice. Please talk to a doctor or dietitian about medical conditions, pregnancy or big changes.'));
@@ -429,7 +430,7 @@ function openAdd(meal = defaultMeal()) {
       h('small', null, `Protein ${r1(v.protein)} g · Carbs ${r1(v.carbs)} g · Fat ${r1(v.fat)} g · Fibre ${r1(v.fibre)} g`)); btn.textContent = `Add to ${meal} · ${r0(v.kcal)} kcal`; };
     const setUnit = (u, n) => { unit = u; qty = n; grams = Math.round(u.g * n * 10) / 10; gIn.value = grams; upd(); drawP(); };
     const pChips = h('div', { class: 'chips' }), qtyEl = h('b', { class: 'qty' });
-    const drawP = () => { qtyEl.textContent = `× ${qty}`; pChips.replaceChildren(...[...f.portions, { label: '100 g', g: 100 }].map(u => h('button', { class: 'chip' + (u === unit ? ' on' : ''), onclick: () => setUnit(u, 1) }, `${u.label} · ${u.g} g`))); };
+    const drawP = () => { qtyEl.textContent = `× ${qty}`; pChips.replaceChildren(...[...f.portions, { label: '100 g', g: 100 }].map(u => h('button', { class: 'chip' + (u === unit ? ' on' : ''), onclick: () => setUnit(u, 1) }, u.label === '100 g' ? '100 g' : `${u.label} · ${u.g} g`))); };
     const favBtn = h('button', { class: 'link', onclick: () => { S.put({ id: favId, type: 'fav', pid: p.pid, food: f, deleted: !!isFav() }); favBtn.textContent = isFav() ? '★ Favourite' : '☆ Favourite'; } }, isFav() ? '★ Favourite' : '☆ Favourite');
     body.replaceChildren(h('div', { class: 'row sheet-head' }, h('button', { class: 'link', onclick: home }, '← Back'), favBtn),
       h('h2', null, f.name), h('div', null, ...badges(f), h('small', { class: 'muted' }, ` Source: ${f.source}`)),
