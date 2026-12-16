@@ -44,18 +44,29 @@ const targetsFor = p => cached('t' + p.pid, () => N.targets(p, latestKg(p)));
 const customFoods = () => S.entries(e => e.type === 'cfood').map(e => F.norm(e.food));
 const favs = pid => S.entries(e => e.type === 'fav' && e.pid === pid).map(e => F.norm(e.food));
 const findFood = id => [...customFoods(), ...F.allBundled()].find(f => f.id === id);
-function recents(pid) {
-  const seen = new Set(), out = [];
-  for (const e of S.entries(e => e.type === 'food' && e.pid === pid).sort((a, b) => b.updatedAt - a.updatedAt)) {
-    if (seen.has(e.foodId)) continue;
-    seen.add(e.foodId);
-    out.push(findFood(e.foodId) || F.norm({ id: e.foodId, name: e.name, ...e.per100, portions: e.portions, source: e.source, verified: e.verified }));
-    if (out.length >= 10) break;
+// Per food: the latest log (for "your usual amount") and how often it was eaten at each meal.
+const usual = pid => cached('u' + pid, () => { const m = new Map();
+  for (const e of S.entries(e => e.type === 'food' && e.pid === pid && e.foodId !== 'quick').sort((a, b) => b.updatedAt - a.updatedAt)) {
+    if (!m.has(e.foodId)) m.set(e.foodId, { last: e, meals: {} });
+    const u = m.get(e.foodId); u.meals[e.meal] = (u.meals[e.meal] || 0) + 1;
   }
-  return out;
+  return m; });
+const entryFood = e => findFood(e.foodId) || F.norm({ id: e.foodId, name: e.name, ...e.per100, portions: e.portions, source: e.source, verified: e.verified });
+// Most recent first, but foods you've had at this meal before come first.
+const recents = (pid, meal) => [...usual(pid).values()].sort((a, b) => !a.meals[meal] - !b.meals[meal]).slice(0, 12).map(u => entryFood(u.last));
+const G100 = { label: '100 g', g: 100 };
+const fq = q => (Math.floor(q) || '') + ['', '¼', '½', '¾'][Math.round((q % 1) * 4) % 4] || '0';
+// Default serving: the amount you used last time, else the food's first household portion.
+function serving(f, pid) {
+  const l = usual(pid).get(f.id)?.last, u0 = f.portions[0] ?? G100;
+  if (!l) return { unit: u0, qty: 1, grams: u0.g };
+  const unit = l.unit && [...f.portions, G100].find(u => u.label === l.unit);
+  return unit ? { unit, qty: l.qty || 1, grams: l.grams } : { unit: G100, qty: l.grams / 100, grams: l.grams };
 }
-const logFood = (pid, date, meal, f, grams) => S.put({ id: S.uid(), type: 'food', pid, date, meal, foodId: f.id, name: f.name, grams,
-  per100: Object.fromEntries(N.KEYS.map(k => [k, f[k]])), portions: f.portions, source: f.source, verified: f.verified, flag: f.flag });
+const qtyLabel = (qty, label) => qty === 1 || qty == null ? label : `${fq(qty)} × ${label.replace(/^1 /, '')}`;
+const servingText = s => s.unit === G100 ? `${r0(s.grams)} g` : `${qtyLabel(s.qty, s.unit.label)} · ${r0(s.grams)} g`;
+const logFood = (pid, date, meal, f, grams, unit = null, qty = null, id = S.uid()) => (S.put({ id, type: 'food', pid, date, meal, foodId: f.id, name: f.name, grams, unit: unit?.label ?? null, qty,
+  per100: Object.fromEntries(N.KEYS.map(k => [k, f[k]])), portions: f.portions, source: f.source, verified: f.verified, flag: f.flag }), id);
 const copyMeal = (pid, from, to, meal) => foodsOn(pid, from).filter(e => e.meal === meal).forEach(e => S.put({ ...e, id: S.uid(), date: to }));
 const badges = f => [!f.verified && h('span', { class: 'badge', title: 'Recalled or crowd-sourced value: please check against the label' }, '≈ check'),
   f.flag && h('span', { class: 'badge warn', title: 'kcal differs from 4/4/9 macro maths by more than 15%' }, '⚑ kcal≠macros')];
@@ -280,7 +291,9 @@ function viewToday() {
           h('div', { class: 'row' }, h('b', null, m), h('span', { class: 'muted' }, es.length ? `${fmt(mt.kcal ?? 0)} kcal${mt.missing.kcal ? ' + n/a' : ''}` : ''),
             h('button', { class: 'add', 'aria-label': `Add to ${m}`, onclick: () => openAdd(m) }, '+')),
           es.map(e => { const v = N.scale(e.per100, e.grams);
-            return h('div', { class: 'item' }, h('div', null, h('div', null, e.name), h('small', null, `${r0(e.grams)} g · ${r0(v.kcal)} kcal · P ${r1(v.protein)} g`), ...badges(e)),
+            const quick = e.foodId === 'quick';
+            return h('div', { class: 'item' }, h('div', { class: quick ? '' : 'tap', onclick: () => !quick && openAdd(e.meal, e) }, h('div', null, e.name),
+              h('small', null, quick ? `${r0(v.kcal)} kcal · macros n/a` : `${e.unit && e.unit !== '100 g' ? `${qtyLabel(e.qty, e.unit)} · ` : ''}${r0(e.grams)} g · ${r0(v.kcal)} kcal · P ${r1(v.protein)} g`), ...badges(e)),
               h('button', { class: 'x', 'aria-label': 'Remove', onclick: () => S.remove(e.id) }, '×')); }),
           !es.length && yHas && h('button', { class: 'chip', onclick: () => { copyMeal(p.pid, yest, d, m); buzz(); toast(`Same ${m.toLowerCase()} as yesterday ✔`); } }, '↻ Same as yesterday'));
       })),
@@ -368,7 +381,7 @@ function viewHow() {
       li(h('b', null, 'Missing values: '), 'unknown values show “n/a” and are left out of totals, and the day is marked “incomplete data”. They are never counted as 0.'),
       li(h('b', null, 'Sanity check: '), 'we flag ⚑ any food whose calories differ by more than 15% from protein × 4 + carbs × 4 + fat × 9. Low-calorie vegetables often trip this because fibre is counted as carbs.'),
       li(h('b', null, 'Weight trend: '), 'the line is the average of all weigh-ins in the last 7 days.'),
-      li(h('b', null, 'Indian dishes: '), '1,014 cooked Indian recipes from the Indian Nutrient Databank (INDB; Vijayakumar et al., Current Developments in Nutrition, 2024), calculated from ICMR-NIN’s IFCT 2017 tables. Serving sizes (bowl, katori, piece…) come from the same database. Fried recipes count all the frying oil as eaten, so they can read high.'),
+      li(h('b', null, 'Indian dishes: '), '1,014 cooked Indian recipes from the Indian Nutrient Databank (INDB; Vijayakumar et al., Current Developments in Nutrition, 2024), calculated from ICMR-NIN’s IFCT 2017 tables. Serving sizes (bowl, piece…) come from the same database. Because one INDB “bowl” can be anything from 47 g to 1 kg, curries and dals also get a standard 1 katori (150 g) and drinks a 1 cup (150 ml) or 1 glass (250 ml), taking 1 ml as about 1 g. Fried recipes count all the frying oil as eaten, so they can read high.'),
       li(h('b', null, 'Sources: '), 'USDA FoodData Central, IFCT 2017 (Indian Food Composition Tables, NIN), Open Food Facts (crowd-sourced), and your own foods. “≈ check” means the value was recalled rather than looked up, or is crowd-sourced: compare it with the pack label.'))),
     flagged.length && h('div', { class: 'card' }, h('h2', null, `⚑ Flagged bundled foods (${flagged.length})`), h('small', { class: 'muted' }, flagged.join(', '))),
     h('p', { class: 'note' }, 'This app is for general wellbeing. It is not medical advice. Please talk to a doctor or dietitian about medical conditions, pregnancy or big changes.'));
@@ -426,22 +439,24 @@ function viewTogether() {
 
 // ---------- add-food sheet ----------
 // Search UI shared by "add food" and "make a dish". onPick(food).
-function foodSearch(onPick, mine = true) {
+// onQuick(food, serving) makes the row's + log your usual serving in one tap; meal() orders Recent for that meal.
+function foodSearch(onPick, mine = true, onQuick = null, meal = defaultMeal) {
   const p = S.me();
-  let q = '', live = [], seq = 0, timer, tab = recents(p.pid).length ? 'Recent' : 'Foods';
+  let q = '', live = [], seq = 0, timer, tab = mine && usual(p.pid).size ? 'Recent' : 'Foods';
   const list = h('div', { class: 'list' }), tabs = h('div', { class: 'seg' });
   const input = h('input', { type: 'search', class: 'search', placeholder: 'Search foods, e.g. roti, dal, paneer', autocomplete: 'off',
     oninput: e => { q = e.target.value.trim(); live = []; draw(); clearTimeout(timer); if (q.length > 2) timer = setTimeout(goLive, 450); } });
-  const row = f => h('div', { class: 'item pick', onclick: () => onPick(f) },
-    h('div', null, h('div', null, f.name), h('small', null, `${r0(f.kcal)} kcal · P ${r1(f.protein)} · C ${r1(f.carbs)} · F ${r1(f.fat)} per 100 g`), ...badges(f)),
-    h('button', { class: 'add', 'aria-label': 'Add' }, '+'));
+  const row = f => { const s = serving(f, p.pid), v = N.scale(f, s.grams);
+    return h('div', { class: 'item pick', onclick: () => onPick(f) },
+      h('div', null, h('div', null, f.name), h('small', null, `${servingText(s)} · `, h('b', null, `${r0(v.kcal)} kcal`), ` · P ${r1(v.protein)} · C ${r1(v.carbs)} · F ${r1(v.fat)}`), ...badges(f)),
+      h('button', { class: 'add', 'aria-label': `Add ${servingText(s)}`, onclick: e => { if (!onQuick) return; e.stopPropagation(); onQuick(f, s); e.currentTarget.textContent = '✓'; } }, '+')); };
   async function goLive() {
     const my = ++seq, qq = q;
     list.append(h('small', { class: 'muted pad' }, 'Searching USDA & Open Food Facts…'));
     const res = await F.searchLive(qq, cfg).catch(() => []);
     if (my === seq && qq === q) { live = res; draw(); }
   }
-  const TABS = { Recent: () => recents(p.pid), Favourites: () => favs(p.pid), 'My dishes': customFoods, Foods: () => F.allBundled() };
+  const TABS = { Recent: () => recents(p.pid, meal()), Favourites: () => favs(p.pid), 'My dishes': customFoods, Foods: () => F.allBundled() };
   function draw() {
     tabs.replaceChildren(...(q ? [] : Object.keys(TABS).filter(k => mine || k === 'Foods').map(k => h('button', { class: k === tab ? 'on' : '', onclick: () => { tab = k; draw(); } }, k))));
     const fs = q ? null : TABS[tab]();
@@ -453,28 +468,36 @@ function foodSearch(onPick, mine = true) {
   return h('div', { class: 'picker' }, input, tabs, list);
 }
 
-function openAdd(meal = defaultMeal()) {
-  const p = S.me(), d = S.today(), body = h('div'), close = sheet(body);
+// edit = an existing food entry to change (amount or meal) instead of adding.
+function openAdd(meal = defaultMeal(), edit = null) {
+  const p = S.me(), d = S.today(), body = h('div'), close = sheet(body), added = [], tally = h('div', { class: 'tally' });
+  const drawTally = () => { const es = added.map(id => S.doc.entries[id]).filter(e => e && !e.deleted), k = N.totals(es).kcal;
+    tally.replaceChildren(...(es.length ? [h('span', null, `${es.length} added · ${r0(k)} kcal`), h('button', { class: 'link', onclick: () => { S.remove(added.pop()); drawTally(); } }, 'Undo'),
+      h('button', { class: 'btn small', onclick: close }, 'Done')] : [])); };
+  const add = (f, s) => { added.push(logFood(p.pid, d, meal, f, s.grams, s.unit, s.qty)); buzz(); toast(`${f.name.split(/[,(]/)[0].trim()} added to ${meal} ✔`); drawTally(); };
   const head = title => h('div', { class: 'row sheet-head' }, h('h2', null, title), h('button', { class: 'x', 'aria-label': 'Close', onclick: close }, '×'));
   const mealSeg = () => { const el = h('div', { class: 'seg' }); const dr = () => el.replaceChildren(...MEALS.map(m => h('button', { class: m === meal ? 'on' : '', onclick: () => { meal = m; dr(); } }, m))); dr(); return el; };
-  const home = () => body.replaceChildren(head('Add food'), mealSeg(), foodSearch(pick),
-    h('div', { class: 'two' }, h('button', { class: 'btn ghost', onclick: dish }, '🍲 Make a dish'), h('button', { class: 'btn ghost', onclick: custom }, '🏷️ From a label')));
+  const home = () => { body.replaceChildren(head('Add food'), mealSeg(), foodSearch(pick, true, add, () => meal),
+    h('div', { class: 'three' }, h('button', { class: 'btn ghost', onclick: dish }, '🍲 Dish'), h('button', { class: 'btn ghost', onclick: custom }, '🏷️ Label'),
+      h('button', { class: 'btn ghost', onclick: quick }, '⚡ Calories')), tally); drawTally(); };
   function pick(f) {
-    let unit = f.portions[0] ?? { label: '100 g', g: 100 }, qty = 1, grams = unit.g;
+    let { unit, qty, grams } = edit ? { unit: [...f.portions, G100].find(u => u.label === edit.unit) || G100, qty: edit.unit ? edit.qty || 1 : edit.grams / 100, grams: edit.grams } : serving(f, p.pid);
     const favId = `fav:${p.pid}:${f.id}`, isFav = () => S.doc.entries[favId] && !S.doc.entries[favId].deleted;
     const out = h('div', { class: 'preview' }), gIn = h('input', { type: 'number', inputmode: 'decimal', min: 1, value: grams, oninput: e => { grams = +e.target.value || 0; upd(); } });
-    const btn = h('button', { class: 'btn', onclick: () => { if (!(grams > 0)) return; logFood(p.pid, d, meal, f, grams); buzz(); toast(`Added to ${meal} ✔`); close(); } });
+    const btn = h('button', { class: 'btn', onclick: () => { if (!(grams > 0)) return;
+      if (edit) { logFood(p.pid, edit.date, meal, f, grams, unit, qty, edit.id); toast('Updated ✔'); return close(); }
+      add(f, { unit, qty, grams }); home(); } });
     const upd = () => { const v = N.scale(f, grams); out.replaceChildren(h('div', { class: 'num' }, r0(v.kcal), h('small', null, ' kcal')),
-      h('small', null, `Protein ${r1(v.protein)} g · Carbs ${r1(v.carbs)} g · Fat ${r1(v.fat)} g · Fibre ${r1(v.fibre)} g`)); btn.textContent = `Add to ${meal} · ${r0(v.kcal)} kcal`; };
+      h('small', null, `Protein ${r1(v.protein)} g · Carbs ${r1(v.carbs)} g · Fat ${r1(v.fat)} g · Fibre ${r1(v.fibre)} g`)); btn.textContent = `${edit ? 'Save' : `Add to ${meal}`} · ${r0(v.kcal)} kcal`; };
     const setUnit = (u, n) => { unit = u; qty = n; grams = Math.round(u.g * n * 10) / 10; gIn.value = grams; upd(); drawP(); };
     const pChips = h('div', { class: 'chips' }), qtyEl = h('b', { class: 'qty' });
-    const drawP = () => { qtyEl.textContent = `× ${qty}`; pChips.replaceChildren(...[...f.portions, { label: '100 g', g: 100 }].map(u => h('button', { class: 'chip' + (u === unit ? ' on' : ''), onclick: () => setUnit(u, 1) }, u.label === '100 g' ? '100 g' : `${u.label} · ${u.g} g`))); };
+    const drawP = () => { qtyEl.textContent = `× ${fq(qty)}`; pChips.replaceChildren(...[...f.portions, G100].map(u => h('button', { class: 'chip' + (u.label === unit.label ? ' on' : ''), onclick: () => setUnit(u, 1) }, u === G100 ? '100 g' : `${u.label} · ${u.g} g`))); };
     const favBtn = h('button', { class: 'link', onclick: () => { S.put({ id: favId, type: 'fav', pid: p.pid, food: f, deleted: !!isFav() }); favBtn.textContent = isFav() ? '★ Favourite' : '☆ Favourite'; } }, isFav() ? '★ Favourite' : '☆ Favourite');
-    body.replaceChildren(h('div', { class: 'row sheet-head' }, h('button', { class: 'link', onclick: home }, '← Back'), favBtn),
+    body.replaceChildren(h('div', { class: 'row sheet-head' }, edit ? h('button', { class: 'link', onclick: () => { S.remove(edit.id); toast('Removed'); close(); } }, 'Remove') : h('button', { class: 'link', onclick: home }, '← Back'), favBtn, edit && h('button', { class: 'x', 'aria-label': 'Close', onclick: close }, '×')),
       h('h2', null, f.name), h('div', null, ...badges(f), h('small', { class: 'muted' }, ` Source: ${f.source}`)),
       mealSeg(), h('small', { class: 'muted' }, 'Portion'), pChips,
-      h('div', { class: 'row stepper' }, h('button', { class: 'round', onclick: () => qty > 0.5 && setUnit(unit, qty - 0.5) }, '−'), qtyEl,
-        h('button', { class: 'round', onclick: () => setUnit(unit, qty + 0.5) }, '+'), h('span', { class: 'grow' }), gIn, h('span', null, 'g')),
+      h('div', { class: 'row stepper' }, h('button', { class: 'round', onclick: () => qty > 0.25 && setUnit(unit, qty - (qty > 1 ? 0.5 : 0.25)) }, '−'), qtyEl,
+        h('button', { class: 'round', onclick: () => setUnit(unit, qty + (qty >= 1 ? 0.5 : 0.25)) }, '+'), h('span', { class: 'grow' }), gIn, h('span', null, 'g')),
       out, h('small', { class: 'muted' }, `Per 100 g: ${N.KEYS.slice(0, 6).map(k => `${k} ${r1(f[k])}`).join(' · ')}`), btn);
     drawP(); upd();
   }
@@ -522,7 +545,17 @@ function openAdd(meal = defaultMeal()) {
     };
     body.replaceChildren(f);
   }
-  home();
+  // Calories only (e.g. eating out). Macros stay null, so the day shows as incomplete rather than pretending 0.
+  function quick() {
+    const name = h('input', { placeholder: 'e.g. Office canteen thali', maxlength: 40 }), kc = h('input', { type: 'number', inputmode: 'numeric', min: 1, max: 5000, placeholder: 'kcal' });
+    body.replaceChildren(h('div', { class: 'row sheet-head' }, h('button', { class: 'link', onclick: home }, '← Back'), h('h2', null, 'Just calories')), mealSeg(),
+      h('label', { class: 'form' }, h('span', null, 'What was it?'), name), h('label', { class: 'form' }, h('span', null, 'Calories'), kc),
+      h('small', { class: 'muted' }, 'Protein, carbs and fat show as n/a for this item, and the day is marked “incomplete data”.'),
+      h('button', { class: 'btn', onclick: () => { if (!(+kc.value > 0)) return toast('Enter the calories');
+        add(F.norm({ id: 'quick', name: name.value.trim() || 'Quick add', kcal: +kc.value, source: 'user', verified: true }), { unit: null, qty: null, grams: 100 }); home(); } }, 'Add'));
+    setTimeout(() => kc.focus(), 50);
+  }
+  edit ? pick(entryFood(edit)) : home();
 }
 
 // ---------- router ----------

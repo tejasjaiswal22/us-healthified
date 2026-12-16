@@ -29,6 +29,9 @@ small, .muted { color: var(--muted); } small { font-size: 13px; }
 .tile small { color: inherit; opacity: .75; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .line { padding: 6px 0; border-top: 1px solid var(--line); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .three .btn { padding-inline: 8px; font-size: 14px; }
+.tally { position: sticky; bottom: 0; display: flex; align-items: center; gap: 16px; padding: 12px 16px; background: var(--ink); color: var(--bg); border-radius: 20px; } .tally span { flex: 1; font-weight: 600; } .tally .link { color: inherit; } .tally:empty { display: none; } .tally .btn { background: var(--accent); color: #fff; }
+.tap { cursor: pointer; flex: 1; }
 input, select { font: inherit; font-size: 16px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; min-height: 44px; width: 100%; }
 .tile input { background: #ffffff70; } @media (prefers-color-scheme: dark) { .tile input { background: #00000030; } }
 .row input { width: 112px; } .row input.grow { flex: 1; width: auto; }

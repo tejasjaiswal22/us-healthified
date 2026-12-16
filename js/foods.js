@@ -2,10 +2,15 @@
 import { KEYS, macroFlag } from './nutrition.js';
 
 let bundled = [];
+// INDB's "1 bowl/glass" is one recipe serving (47 g to 1 kg). Wet dishes and drinks also get standard Indian household
+// measures (assumes ~1 g per ml, see README) and those become the default; the INDB serving stays as an option.
+const STD = { drink: [{ label: '1 cup (150 ml)', g: 150, std: true }, { label: '1 glass (250 ml)', g: 250, std: true }], wet: [{ label: '1 katori', g: 150, std: true }] };
+const withStd = f => { const l = f.portions?.[0]?.label || '', k = /glass|tea cup|half-pint/.test(l) ? 'drink' : /bowl|plate|dish|\bcup/.test(l) ? 'wet' : null;
+  return k ? { ...f, portions: [...STD[k], ...f.portions] } : f; };
 export const norm = f => ({ ...f, ...Object.fromEntries(KEYS.map(k => [k, f[k] ?? null])), portions: f.portions?.length ? f.portions : [], flag: macroFlag(f) });
 export async function loadFoods() {
   // Indian cooked dishes (INDB, IFCT-based) first, then the small staples list.
-  const get = async u => { try { return (await (await fetch(u)).json()).foods.map(norm); } catch { return []; } };
+  const get = async u => { try { return (await (await fetch(u)).json()).foods.map(f => norm(f.source === 'INDB' ? withStd(f) : f)); } catch { return []; } };
   const [indb, staples] = await Promise.all([get('data/indb.json'), get('data/foods.json')]);
   bundled = [...indb, ...staples];
   return bundled;

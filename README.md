@@ -11,6 +11,8 @@ node test/nutrition.test.mjs     # nutrition tests
 **Get a free USDA key** at https://fdc.nal.usda.gov/api-key-signup and put it in `config.js`. `DEMO_KEY` is limited to about 30 searches an hour. If a web search fails, the app quietly uses the bundled foods.
 
 ## Assumptions (change any of these)
+- Standard household measures added to INDB wet dishes and drinks: 1 katori = 150 g, 1 cup = 150 ml, 1 glass = 250 ml (1 ml ≈ 1 g). The original INDB serving stays available. The app remembers the last amount you logged of each food and uses it as the next default.
+- “Calories” quick add stores kcal only; protein, carbs and fat stay null (n/a), so that day is marked incomplete.
 - **Indian dishes:** `data/indb.json` holds all 1,014 recipes of the Indian Nutrient Databank (INDB, Curr Dev Nutr 2024, open access; built on IFCT 2017). It is marked verified, and its sugar is left null because INDB reports free sugars, not total sugars. Fried recipes count all the frying oil as eaten.
 - **Food values:** every bundled value in `data/foods.json` was recalled from memory of USDA SR Legacy, IFCT 2017 or common Indian labels. So every food is `verified:false` and shows "≈ check". Mixed home dishes (curries, sambar, idli, dosa) are left out because recipes vary too much. Use web search or a custom food for those.
 - **Open Food Facts** results are crowd-sourced, so they also show "≈ check". USDA web results count as verified.

@@ -27,6 +27,7 @@ export function ring(id, frac, color, label, sub, closeMsg, S = 132) {
 }
 
 export function toast(msg) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
   const t = h('div', { class: 'toast' }, msg);
   document.body.append(t);
   setTimeout(() => t.remove(), 2600);
